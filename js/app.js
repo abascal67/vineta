@@ -46,9 +46,9 @@ const App = (() => {
     series: { uno: 'serie', titulo: 'Series', de: c => c.series ? [c.series] : [], vacio: 'Sin serie' }
   };
 
-  function agrupar(tipo) {
+  function agrupar(tipo, de = comics) {
     const m = new Map();
-    for (const c of comics) {
+    for (const c of de) {
       const claves = GRUPOS[tipo].de(c);
       for (const k of claves.length ? claves : [GRUPOS[tipo].vacio]) (m.get(k) || m.set(k, []).get(k)).push(c);
     }
@@ -255,6 +255,15 @@ const App = (() => {
   }
   const SIN_RESUMEN = 'Todavía no hay resumen. Pulsa Editar para escribirlo.';
 
+  // Una sección por categoría; si ninguno tiene categoría, todos juntos
+  function porCategorias(lista) {
+    if (!lista.some(c => c.category)) return rejilla(lista);
+    return agrupar('categorias', lista).map(([nombre, items]) =>
+      h('section', { class: 'categoria' },
+        h('h3', {}, nombre, h('small', {}, items.length === 1 ? '1 cómic' : `${items.length} cómics`)),
+        rejilla(items)));
+  }
+
   function perfilHeroe(nombre, lista, leidos, siguiente) {
     const p = perfiles.get(nombre) || { nombre };
     const resumen = h('p', { class: p.texto ? 'resumen' : 'resumen vacio' }, p.texto || SIN_RESUMEN);
@@ -273,7 +282,7 @@ const App = (() => {
           h('p', { class: 'cuenta' }, `${leidos} de ${lista.length} leídos`),
           siguiente && h('a', { class: 'boton rojo', href: '#/leer/' + siguiente.id }, `Leer: ${siguiente.title}`))),
       h('h2', {}, 'Sus cómics'),
-      rejilla(lista)
+      porCategorias(lista)
     ];
   }
 
