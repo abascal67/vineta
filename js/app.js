@@ -356,7 +356,41 @@ const App = (() => {
     await recargar();
   }
 
+  /* ---------- Instalar ---------- */
+  function prepararInstalacion() {
+    const boton = document.getElementById('btn-instalar');
+    const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (location.protocol === 'file:' || instalada) return;
+    let oferta = null; // la da el navegador cuando permite instalar
+    boton.hidden = false;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); oferta = e; });
+    window.addEventListener('appinstalled', () => { boton.hidden = true; avisar('Viñeta instalada'); });
+    boton.addEventListener('click', () => {
+      if (oferta) {
+        oferta.prompt();
+        oferta = null; // cada oferta sirve una sola vez
+        return;
+      }
+      alert(motivoNoInstala());
+    });
+  }
+
+  function motivoNoInstala() {
+    const ua = navigator.userAgent;
+    const otro = /; wv\)/.test(ua) ? 'una ventana dentro de otra app'
+      : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+      : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+      : /OPR\//.test(ua) ? 'Opera'
+      : /EdgA?\//.test(ua) ? 'Edge'
+      : /MiuiBrowser/.test(ua) ? 'el navegador de Xiaomi' : '';
+    if (/iPhone|iPad|Macintosh.*Safari/.test(ua) && !/Chrome/.test(ua)) return 'En Safari: botón Compartir > Añadir a pantalla de inicio.';
+    if (otro) return `Estás usando ${otro}. Abre esta misma dirección en Chrome y pulsa Instalar otra vez.`;
+    return 'Chrome todavía no ofrece instalarla. Espera medio minuto, toca la pantalla y prueba otra vez. ' +
+      'Comprueba también que no estás en incógnito, que Chrome está actualizado y que Viñeta no está ya instalada (búscala entre tus aplicaciones).';
+  }
+
   async function arrancar() {
+    prepararInstalacion();
     try { await DB.abrir(); }
     catch (e) {
       vista.replaceChildren(h('p', { class: 'vacio' }, 'El navegador no permite guardar datos. Abre la app fuera del modo incógnito, en Chrome o Edge.'));
