@@ -72,12 +72,18 @@ const DB = (() => {
       comic.paginas.forEach(id => t.objectStore('paginas').delete(id));
       t.objectStore('comics').delete(comic.id);
     }),
-    // Fotos de héroes: { nombre, blob, mod }; blob nulo = se quitó la foto
+    // Perfiles: foto { blob, mod } y resumen { texto, fuente, modTexto }; blob nulo = sale la portada
     heroes: () => tx('heroes', 'readonly', t => t.objectStore('heroes').getAll(), dbFotos),
-    guardarHeroe: foto => tx('heroes', 'readwrite', t => {
+    // Foto y resumen van por separado, y de cada uno gana lo más reciente
+    guardarHeroe: cambio => tx('heroes', 'readwrite', t => {
       const almacen = t.objectStore('heroes');
-      const r = almacen.get(foto.nombre);
-      r.onsuccess = () => { if (!r.result || foto.mod >= r.result.mod) almacen.put(foto); }; // gana la más reciente
+      const r = almacen.get(cambio.nombre);
+      r.onsuccess = () => {
+        const p = { nombre: cambio.nombre, blob: null, mod: 0, texto: '', fuente: '', modTexto: 0, ...r.result };
+        if (cambio.mod > p.mod) Object.assign(p, { blob: cambio.blob, mod: cambio.mod });
+        if (cambio.modTexto > p.modTexto) Object.assign(p, { texto: cambio.texto, fuente: cambio.fuente, modTexto: cambio.modTexto });
+        almacen.put(p);
+      };
     }, dbFotos)
   };
 })();

@@ -7,7 +7,7 @@ const App = (() => {
   let pestana = 'leyendo';
   const portadas = new Map();
 
-  let fotos = new Map(); // héroe -> imagen elegida
+  let perfiles = new Map(); // héroe -> foto y resumen
 
   function urlDe(clave, blob) {
     let p = portadas.get(clave);
@@ -22,8 +22,12 @@ const App = (() => {
 
   async function leerDatos() {
     comics = await DB.comics();
-    fotos = new Map((await DB.heroes()).filter(f => f.blob).map(f => [f.nombre, f.blob]));
+    perfiles = new Map((await DB.heroes()).map(p => [p.nombre, p]));
   }
+  const fotoDe = (nombre, lista) => {
+    const blob = perfiles.get(nombre)?.blob;
+    return blob ? urlDe('heroe:' + nombre, blob) : portada(lista[0]);
+  };
 
   const estadoDe = c => c.read ? 'leido' : c.currentPage > 0 ? 'leyendo' : 'sinleer';
   const numPaginas = c => c.paginas.length || c.total || 0; // sin descargar solo se conoce el total
@@ -220,22 +224,56 @@ const App = (() => {
 
   function grupos(tipo) {
     const lista = comics.length ? agrupar(tipo) : [];
-    const conFoto = nombre => tipo === 'heroes' && nombre !== GRUPOS.heroes.vacio;
     return [
       h('h1', {}, GRUPOS[tipo].titulo),
-      lista.length ? h('div', { class: `grupos ${tipo}` }, lista.map(([nombre, items]) => {
-        const foto = conFoto(nombre) && fotos.get(nombre);
-        return h('div', { class: 'grupo' },
-          h('a', { href: rutaGrupo(tipo, nombre) },
-            h('img', { src: foto ? urlDe('heroe:' + nombre, foto) : portada(items[0]), alt: '' }),
-            h('strong', {}, nombre),
-            h('small', {}, `${items.length} cómics · ${items.filter(c => c.read).length} leídos`)),
-          conFoto(nombre) && h('button', {
-            class: 'cambiar-foto', title: 'Cambiar foto', 'aria-label': 'Cambiar foto de ' + nombre,
-            onclick: () => Heroes.editar(nombre, foto || items[0].coverBlob, !!foto)
-          }, '✎'));
-      }))
+      lista.length ? h('div', { class: `grupos ${tipo}` }, lista.map(([nombre, items]) =>
+        h('a', { href: rutaGrupo(tipo, nombre) },
+          h('img', { src: tipo === 'heroes' ? fotoDe(nombre, items) : portada(items[0]), alt: '' }),
+          h('strong', {}, nombre),
+          h('small', {}, `${items.length} cómics · ${items.filter(c => c.read).length} leídos`))))
         : h('p', { class: 'vacio' }, 'Todavía no hay cómics.')
+    ];
+  }
+
+  // La primera vez que se abre un personaje, su resumen se busca solo
+  const buscados = new Set();
+  async function traerResumen(nombre, hueco) {
+    if (buscados.has(nombre)) return;
+    buscados.add(nombre);
+    hueco.textContent = 'Buscando un resumen…';
+    try {
+      const r = await Heroes.buscarResumen(nombre);
+      if (r) {
+        await DB.guardarHeroe({ nombre, ...r, modTexto: 1 }); // cualquier texto escrito a mano le gana
+        Nube.programar();
+        perfiles = new Map((await DB.heroes()).map(p => [p.nombre, p]));
+        if (hueco.isConnected) await refrescar();
+        return;
+      }
+    } catch { buscados.delete(nombre); } // sin internet: se intentará al volver a entrar
+    hueco.textContent = SIN_RESUMEN;
+  }
+  const SIN_RESUMEN = 'Todavía no hay resumen. Pulsa Editar para escribirlo.';
+
+  function perfilHeroe(nombre, lista, leidos, siguiente) {
+    const p = perfiles.get(nombre) || { nombre };
+    const resumen = h('p', { class: p.texto ? 'resumen' : 'resumen vacio' }, p.texto || SIN_RESUMEN);
+    if (!p.modTexto) traerResumen(nombre, resumen);
+    return [
+      h('div', { class: 'perfil-barra' },
+        h('a', { class: 'volver', href: '#/heroes' }, '← Héroes'),
+        h('button', { class: 'boton', onclick: () => Heroes.editar(perfiles.get(nombre) || { nombre }, lista[0].coverBlob) }, '✎ Editar')),
+      h('section', { class: 'perfil' },
+        h('img', { src: fotoDe(nombre, lista), alt: 'Foto de ' + nombre }),
+        h('div', {},
+          h('h1', {}, nombre),
+          resumen,
+          p.texto && p.fuente && h('p', { class: 'fuente' }, 'Texto de ',
+            h('a', { href: p.fuente, target: '_blank', rel: 'noopener' }, 'Wikipedia'), ' (CC BY-SA 4.0), resumido'),
+          h('p', { class: 'cuenta' }, `${leidos} de ${lista.length} leídos`),
+          siguiente && h('a', { class: 'boton rojo', href: '#/leer/' + siguiente.id }, `Leer: ${siguiente.title}`))),
+      h('h2', {}, 'Sus cómics'),
+      rejilla(lista)
     ];
   }
 
@@ -243,6 +281,7 @@ const App = (() => {
     const lista = (agrupar(tipo).find(([n]) => n === nombre) || [null, []])[1];
     const leidos = lista.filter(c => c.read).length;
     const siguiente = lista.find(c => !c.read);
+    if (tipo === 'heroes' && lista.length && nombre !== GRUPOS.heroes.vacio) return perfilHeroe(nombre, lista, leidos, siguiente);
     return [
       h('a', { class: 'volver', href: '#/' + tipo }, '← ' + GRUPOS[tipo].titulo),
       h('h1', {}, nombre),

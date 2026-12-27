@@ -216,8 +216,8 @@ const Nube = (() => {
     await DB.guardar(c);
   }
 
-  /* ---------- Fotos de héroes ---------- */
-  // Un archivo por héroe; gana la foto más reciente
+  /* ---------- Perfiles de héroes ---------- */
+  // Un archivo por héroe: la foto es el contenido y el resumen va en la descripción
   async function sincronizarHeroes(archivos, carpeta, fallos) {
     const remotas = new Map();
     for (const f of archivos) {
@@ -231,20 +231,26 @@ const Nube = (() => {
     for (const nombre of new Set([...remotas.keys(), ...locales.keys()])) {
       const local = locales.get(nombre), remota = remotas.get(nombre);
       try {
-        if (!remota || local?.mod > remota.meta.mod) {
-          const description = JSON.stringify({ nombre, mod: local.mod, borrado: !local.blob });
-          if (local.blob) {
-            const datos = { name: `heroe-${nombre.replace(/[\\/:*?"<>|]/g, '_')}.jpg`, description };
-            if (!remota) Object.assign(datos, { parents: [carpeta], appProperties: { vineta: 'heroe' } });
-            await subir(datos, local.blob, remota?.id);
-          } else if (remota) await modificar(remota.id, { description });
-        } else if (!local || remota.meta.mod > local.mod) {
-          await DB.guardarHeroe({ nombre, mod: remota.meta.mod, blob: remota.meta.borrado ? null : await bajar(remota.id) });
+        const l = { mod: 0, modTexto: 0, ...local }, r = { mod: 0, modTexto: 0, borrado: true, ...remota?.meta };
+        // Foto y resumen se comparan por separado
+        if (r.mod > l.mod || r.modTexto > l.modTexto) {
+          const cambio = { nombre, modTexto: r.modTexto, texto: r.texto, fuente: r.fuente };
+          if (r.mod > l.mod) Object.assign(cambio, { mod: r.mod, blob: r.borrado ? null : await bajar(remota.id) });
+          await DB.guardarHeroe(cambio);
           cambios = true;
+        }
+        if (l.mod > r.mod || l.modTexto > r.modTexto) {
+          const foto = l.mod > r.mod ? { mod: l.mod, borrado: !l.blob } : { mod: r.mod, borrado: r.borrado };
+          const { texto, fuente, modTexto } = l.modTexto > r.modTexto ? l : r;
+          const datos = { description: JSON.stringify({ nombre, ...foto, texto, fuente, modTexto }) };
+          if (!remota) Object.assign(datos, { name: `heroe-${nombre.replace(/[\\/:*?"<>|]/g, '_')}.jpg`, parents: [carpeta], appProperties: { vineta: 'heroe' } });
+          if (l.mod > r.mod && l.blob) await subir(datos, l.blob, remota?.id);
+          else if (remota) await modificar(remota.id, datos);
+          else await api(`${API}/files`, { method: 'POST', headers: JSONC, body: JSON.stringify({ ...datos, mimeType: 'image/jpeg' }) }); // solo texto
         }
       } catch (e) {
         if (!token()) throw e;
-        fallos.push(`Foto de ${nombre}: ${e.message}`);
+        fallos.push(`Perfil de ${nombre}: ${e.message}`);
       }
     }
     return cambios;
