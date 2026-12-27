@@ -80,9 +80,9 @@ main { padding: 24px 3vw 60px; }
 .perfil > img { width: 200px; aspect-ratio: 1; flex: none; object-fit: cover; object-position: top; border-radius: 50%; border: 4px solid var(--rojo); }
 .perfil > div { max-width: 760px; min-width: 0; }
 .resumen { white-space: pre-line; margin: 0 0 8px; }
-.categoria { margin-bottom: 32px; }
-.categoria h3 { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--borde); font-size: 18px; }
-.categoria h3 small { margin-left: 10px; color: var(--gris); font-size: 13px; font-weight: normal; }
+.serie { margin-bottom: 32px; }
+.serie h3 { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--borde); font-size: 18px; }
+.serie h3 small { margin-left: 10px; color: var(--gris); font-size: 13px; font-weight: normal; }
 .fuente { color: var(--gris); font-size: 12px; margin: 0 0 12px; }
 .fuente a { text-decoration: underline; }
 .modal form.foto-heroe { max-width: 560px; text-align: center; }
