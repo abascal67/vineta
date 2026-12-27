@@ -1,0 +1,5 @@
+LibrerÃ­a para leer CBR/RAR: node-unrar-js 2.0.2
+Origen: https://registry.npmjs.org/node-unrar-js/-/node-unrar-js-2.0.2.tgz
+Huella: sha512-hLNmoJzqaKJnod8yiTVGe9hnlNRHotUi0CreSv/8HtfRi/3JnRC8DvsmKfeGGguRjTEulhZK6zXX5PXoVuDZ2w==
+Incluye UnRAR 6.1.7 de Alexander Roshal. El cÃ³digo UnRAR no puede usarse
+para recrear el algoritmo de compresiÃ³n RAR.
