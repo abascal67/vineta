@@ -2,7 +2,7 @@
 const CACHE = 'vineta-v1';
 const ARCHIVOS = [
   './', 'index.html', 'estilos.css', 'config.js', 'manifest.webmanifest',
-  'js/util.js', 'js/db.js', 'js/zip.js', 'js/rar.js', 'js/importar.js', 'js/lector.js', 'js/demo.js', 'js/nube.js', 'js/app.js',
+  'js/util.js', 'js/db.js', 'js/zip.js', 'js/rar.js', 'js/importar.js', 'js/heroes.js','js/lector.js', 'js/demo.js', 'js/nube.js', 'js/app.js',
   'vendor/unrar/unrar.js', 'vendor/unrar/unrar-wasm.js',
   'iconos/icono-192.png', 'iconos/icono-512.png'
 ];

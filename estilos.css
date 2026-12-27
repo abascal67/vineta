@@ -74,6 +74,14 @@ main { padding: 24px 3vw 60px; }
 .grupos a:hover img { border-color: var(--rojo); }
 .grupos strong { display: block; font: 600 18px var(--titulos); text-transform: uppercase; }
 .grupos small { color: var(--gris); }
+.grupo { position: relative; min-width: 0; }
+.grupo a { display: block; }
+.cambiar-foto { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 50%; background: #000c; border: 2px solid #777; font-size: 18px; }
+.cambiar-foto:hover { background: var(--rojo); border-color: var(--rojo); }
+.modal form.foto-heroe { max-width: 460px; text-align: center; }
+.foto-heroe header { text-align: left; gap: 12px; }
+.encuadre { display: block; width: min(280px, 100%); aspect-ratio: 1; margin: 12px auto; border-radius: 50%; border: 3px solid var(--rojo); cursor: grab; touch-action: none; }
+.foto-heroe input[type=range] { width: 100%; padding: 0; accent-color: var(--rojo); margin-bottom: 18px; }
 .volver { color: var(--rojo); display: inline-block; margin-bottom: 8px; }
 .pestanas { display: flex; overflow-x: auto; border-bottom: 1px solid var(--borde); margin-bottom: 16px; }
 .pestanas button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; white-space: nowrap; }
