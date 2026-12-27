@@ -1,22 +1,25 @@
 // Guardado local en el navegador (IndexedDB). Nada sale de tu equipo.
 const DB = (() => {
-  let db;
+  let db, dbFotos;
 
-  function abrir() {
+  function abrirBase(nombre, almacenes) {
     return new Promise((ok, mal) => {
-      const r = indexedDB.open('vineta-comics', 1);
-      r.onupgradeneeded = () => {
-        r.result.createObjectStore('comics', { keyPath: 'id' });
-        r.result.createObjectStore('paginas', { keyPath: 'id' });
-      };
-      r.onsuccess = () => { db = r.result; ok(); };
+      const r = indexedDB.open(nombre, 1);
+      r.onupgradeneeded = () => { for (const [a, clave] of Object.entries(almacenes)) r.result.createObjectStore(a, { keyPath: clave }); };
+      r.onsuccess = () => ok(r.result);
       r.onerror = () => mal(r.error);
     });
   }
 
-  function tx(almacenes, modo, fn) {
+  async function abrir() {
+    db = await abrirBase('vineta-comics', { comics: 'id', paginas: 'id' });
+    // Base aparte: así no hay que tocar la de los cómics ya guardados
+    dbFotos = await abrirBase('vineta-fotos', { heroes: 'nombre' });
+  }
+
+  function tx(almacenes, modo, fn, base = db) {
     return new Promise((ok, mal) => {
-      const t = db.transaction(almacenes, modo);
+      const t = base.transaction(almacenes, modo);
       const salida = fn(t);
       t.oncomplete = () => ok(salida instanceof IDBRequest ? salida.result : salida);
       t.onerror = t.onabort = () => mal(t.error);
@@ -68,6 +71,13 @@ const DB = (() => {
     borrar: comic => tx(['comics', 'paginas'], 'readwrite', t => {
       comic.paginas.forEach(id => t.objectStore('paginas').delete(id));
       t.objectStore('comics').delete(comic.id);
-    })
+    }),
+    // Fotos de héroes: { nombre, blob, mod }; blob nulo = se quitó la foto
+    heroes: () => tx('heroes', 'readonly', t => t.objectStore('heroes').getAll(), dbFotos),
+    guardarHeroe: foto => tx('heroes', 'readwrite', t => {
+      const almacen = t.objectStore('heroes');
+      const r = almacen.get(foto.nombre);
+      r.onsuccess = () => { if (!r.result || foto.mod >= r.result.mod) almacen.put(foto); }; // gana la más reciente
+    }, dbFotos)
   };
 })();

@@ -216,20 +216,55 @@ const Nube = (() => {
     await DB.guardar(c);
   }
 
+  /* ---------- Fotos de héroes ---------- */
+  // Un archivo por héroe; gana la foto más reciente
+  async function sincronizarHeroes(archivos, carpeta, fallos) {
+    const remotas = new Map();
+    for (const f of archivos) {
+      if (f.appProperties?.vineta !== 'heroe') continue;
+      let meta;
+      try { meta = JSON.parse(f.description); } catch { continue; }
+      if (!(remotas.get(meta.nombre)?.meta.mod >= meta.mod)) remotas.set(meta.nombre, { id: f.id, meta });
+    }
+    const locales = new Map((await DB.heroes()).map(x => [x.nombre, x]));
+    let cambios = false;
+    for (const nombre of new Set([...remotas.keys(), ...locales.keys()])) {
+      const local = locales.get(nombre), remota = remotas.get(nombre);
+      try {
+        if (!remota || local?.mod > remota.meta.mod) {
+          const description = JSON.stringify({ nombre, mod: local.mod, borrado: !local.blob });
+          if (local.blob) {
+            const datos = { name: `heroe-${nombre.replace(/[\\/:*?"<>|]/g, '_')}.jpg`, description };
+            if (!remota) Object.assign(datos, { parents: [carpeta], appProperties: { vineta: 'heroe' } });
+            await subir(datos, local.blob, remota?.id);
+          } else if (remota) await modificar(remota.id, { description });
+        } else if (!local || remota.meta.mod > local.mod) {
+          await DB.guardarHeroe({ nombre, mod: remota.meta.mod, blob: remota.meta.borrado ? null : await bajar(remota.id) });
+          cambios = true;
+        }
+      } catch (e) {
+        if (!token()) throw e;
+        fallos.push(`Foto de ${nombre}: ${e.message}`);
+      }
+    }
+    return cambios;
+  }
+
   /* ---------- Sincronización ---------- */
   async function pasada() {
     cambiaEstado('Sincronizando…');
     const carpeta = await carpetaId();
     const remotos = new Map();
-    for (const f of await listar(`'${carpeta}' in parents and trashed=false`, 'id,description,appProperties')) {
+    const archivos = await listar(`'${carpeta}' in parents and trashed=false`, 'id,description,appProperties');
+    for (const f of archivos) {
       if (f.appProperties?.vineta !== 'comic') continue;
       let meta;
       try { meta = JSON.parse(f.description); } catch { continue; }
       const previo = remotos.get(meta.id);
       if (!previo || (meta.rev || 0) > (previo.meta.rev || 0)) remotos.set(meta.id, { id: f.id, meta });
     }
-    let cambios = false;
     const fallos = [];
+    let cambios = await sincronizarHeroes(archivos, carpeta, fallos);
 
     // Cómics eliminados en este dispositivo: se deja constancia para los demás y se libera el espacio
     for (const id of leeJson('vineta-borrados', [])) {

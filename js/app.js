@@ -7,14 +7,22 @@ const App = (() => {
   let pestana = 'leyendo';
   const portadas = new Map();
 
-  function portada(c) {
-    let p = portadas.get(c.id);
-    if (!p || p.blob !== c.coverBlob) {
+  let fotos = new Map(); // héroe -> imagen elegida
+
+  function urlDe(clave, blob) {
+    let p = portadas.get(clave);
+    if (!p || p.blob !== blob) {
       if (p) URL.revokeObjectURL(p.url);
-      p = { blob: c.coverBlob, url: URL.createObjectURL(c.coverBlob) };
-      portadas.set(c.id, p);
+      p = { blob, url: URL.createObjectURL(blob) };
+      portadas.set(clave, p);
     }
     return p.url;
+  }
+  const portada = c => urlDe(c.id, c.coverBlob);
+
+  async function leerDatos() {
+    comics = await DB.comics();
+    fotos = new Map((await DB.heroes()).filter(f => f.blob).map(f => [f.nombre, f.blob]));
   }
 
   const estadoDe = c => c.read ? 'leido' : c.currentPage > 0 ? 'leyendo' : 'sinleer';
@@ -212,13 +220,21 @@ const App = (() => {
 
   function grupos(tipo) {
     const lista = comics.length ? agrupar(tipo) : [];
+    const conFoto = nombre => tipo === 'heroes' && nombre !== GRUPOS.heroes.vacio;
     return [
       h('h1', {}, GRUPOS[tipo].titulo),
-      lista.length ? h('div', { class: `grupos ${tipo}` }, lista.map(([nombre, items]) =>
-        h('a', { href: rutaGrupo(tipo, nombre) },
-          h('img', { src: portada(items[0]), alt: '' }),
-          h('strong', {}, nombre),
-          h('small', {}, `${items.length} cómics · ${items.filter(c => c.read).length} leídos`))))
+      lista.length ? h('div', { class: `grupos ${tipo}` }, lista.map(([nombre, items]) => {
+        const foto = conFoto(nombre) && fotos.get(nombre);
+        return h('div', { class: 'grupo' },
+          h('a', { href: rutaGrupo(tipo, nombre) },
+            h('img', { src: foto ? urlDe('heroe:' + nombre, foto) : portada(items[0]), alt: '' }),
+            h('strong', {}, nombre),
+            h('small', {}, `${items.length} cómics · ${items.filter(c => c.read).length} leídos`)),
+          conFoto(nombre) && h('button', {
+            class: 'cambiar-foto', title: 'Cambiar foto', 'aria-label': 'Cambiar foto de ' + nombre,
+            onclick: () => Heroes.editar(nombre, foto || items[0].coverBlob, !!foto)
+          }, '✎'));
+      }))
         : h('p', { class: 'vacio' }, 'Todavía no hay cómics.')
     ];
   }
@@ -346,7 +362,7 @@ const App = (() => {
   }
 
   async function recargar() {
-    comics = await DB.comics();
+    await leerDatos();
     await render();
   }
 
