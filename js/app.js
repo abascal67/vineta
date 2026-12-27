@@ -255,11 +255,11 @@ const App = (() => {
   }
   const SIN_RESUMEN = 'Todavía no hay resumen. Pulsa Editar para escribirlo.';
 
-  // Una sección por categoría; si ninguno tiene categoría, todos juntos
-  function porCategorias(lista) {
-    if (!lista.some(c => c.category)) return rejilla(lista);
-    return agrupar('categorias', lista).map(([nombre, items]) =>
-      h('section', { class: 'categoria' },
+  // Una sección por serie; si ninguno tiene serie, todos juntos
+  function seccionesPorSerie(lista) {
+    if (!lista.some(c => c.series)) return rejilla(lista);
+    return agrupar('series', lista).map(([nombre, items]) =>
+      h('section', { class: 'serie' },
         h('h3', {}, nombre, h('small', {}, items.length === 1 ? '1 cómic' : `${items.length} cómics`)),
         rejilla(items)));
   }
@@ -282,7 +282,7 @@ const App = (() => {
           h('p', { class: 'cuenta' }, `${leidos} de ${lista.length} leídos`),
           siguiente && h('a', { class: 'boton rojo', href: '#/leer/' + siguiente.id }, `Leer: ${siguiente.title}`))),
       h('h2', {}, 'Sus cómics'),
-      porCategorias(lista)
+      seccionesPorSerie(lista)
     ];
   }
 
