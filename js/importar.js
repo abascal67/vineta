@@ -249,7 +249,7 @@ const Importar = (() => {
           if (!preparadas.length) throw new Error('no contiene imágenes');
           if (zips.length > 1) {
             // Varios archivos a la vez: cada uno es un cómic
-            await guardarComic(datos, preparadas);
+            await guardarComic({ ...datos, ...comunes() }, preparadas);
             await App.recargar();
           } else {
             paginas.push(...preparadas);
@@ -266,6 +266,20 @@ const Importar = (() => {
       if (zips.length > 1) resumen = `Importados ${zips.length - fallidos.length} de ${zips.length}. ${fallidos.join(' · ')}`;
       else if (fallidos.length) avisar(fallidos[0]);
       pintar();
+      // Todo importado y nada a medias: no queda nada que rellenar
+      if (zips.length > 1 && !fallidos.length && !paginas.length && pendientes === 1 && modal.isConnected) {
+        cerrar();
+        avisar(resumen);
+      }
+    }
+
+    // Lo escrito en el formulario vale para todos los cómics que se añadan a la vez
+    function comunes() {
+      if (existente) return {};
+      const v = n => form.elements[n].value.trim();
+      const datos = { series: v('series'), category: v('category'), year: v('year'), rtl: form.elements.rtl.checked,
+        heroes: [...new Set(v('heroes').split(',').map(s => s.trim()).filter(Boolean))] };
+      return Object.fromEntries(Object.entries(datos).filter(([, x]) => Array.isArray(x) ? x.length : x));
     }
 
     // Rellena solo los campos que sigan vacíos
@@ -293,6 +307,7 @@ const Importar = (() => {
         h('button', { type: 'button', class: 'boton rojo', onclick: () => inArchivos.click() }, 'Elegir CBR o imágenes'),
         h('button', { type: 'button', class: 'boton', onclick: () => inCarpeta.click() }, 'Elegir carpeta'),
         h('button', { type: 'button', class: 'boton', onclick: () => { paginas.sort((a, b) => comparar(a.nombre, b.nombre)); pintar(); } }, 'Ordenar por nombre')),
+      !existente && h('p', { class: 'cuenta' }, 'Para añadir varios CBR a la vez, escribe antes abajo la categoría y los superhéroes: se pondrán en todos.'),
       inArchivos, inCarpeta);
 
     const btnGuardar = h('button', { class: 'boton rojo' }, existente ? 'Guardar cambios' : 'Crear cómic');
